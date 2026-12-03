@@ -13,49 +13,32 @@ permissions:
 
 jobs:
   macos:
-    name: Build on ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-14, macos-13]
-    runs-on: ${{ matrix.os }}
+    # macos-latest is currently arm64 (macos-26-arm64). macos-14 hosted jobs were
+    # cancelled without a runner assignment on this account.
+    name: macOS arm64
+    runs-on: macos-latest
     steps:
-      - name: Runner info
-        run: |
-          echo "runner=${{ matrix.os }}"
-          uname -m
-          sw_vers || true
-
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Select Xcode
         run: |
-          # Prefer newest installed Xcode; fall back to default.
           if [ -d /Applications/Xcode.app ]; then
             sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           fi
           xcodebuild -version
           uname -m
+          test "$(uname -m)" = "arm64"
 
       - name: Fetch bundled runtime
-        if: runner.arch == 'ARM64'
         run: |
           chmod +x scripts/*.sh
           ./scripts/fetch-runtime.sh
 
-      - name: Skip Intel runners
-        if: runner.arch != 'ARM64'
-        run: |
-          echo "Ripper ships Apple Silicon only; skipping non-ARM runner."
-          exit 0
-
       - name: Build + ad-hoc sign
-        if: runner.arch == 'ARM64'
         run: ./scripts/build-app.sh
 
       - name: Make DMG
-        if: runner.arch == 'ARM64'
         run: |
           APP="$(cat build/APP_PATH.txt)"
           ./scripts/make-dmg.sh "$APP" dist/Ripper.dmg
@@ -63,10 +46,9 @@ jobs:
           ditto -c -k --keepParent dist/Ripper.app dist/Ripper.app.zip
 
       - name: Upload artifacts
-        if: runner.arch == 'ARM64'
         uses: actions/upload-artifact@v4
         with:
-          name: Ripper-macOS-arm64-${{ matrix.os }}
+          name: Ripper-macOS-arm64
           path: |
             dist/Ripper.dmg
             dist/Ripper.app.zip
@@ -74,7 +56,7 @@ jobs:
           if-no-files-found: error
 
       - name: Attach to GitHub Release
-        if: runner.arch == 'ARM64' && startsWith(github.ref, 'refs/tags/') && matrix.os == 'macos-14'
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |

@@ -17,10 +17,11 @@ trap 'rm -rf "$TMP"' EXIT
 
 echo "==> Python (python-build-standalone, aarch64 install_only)"
 # Resolve a recent CPython 3.12 install_only tarball for aarch64-apple-darwin.
-PY_JSON="$(curl -fsSL https://api.github.com/repos/astral-sh/python-build-standalone/releases?per_page=15)"
-PY_URL="$(PY_JSON="$PY_JSON" python3 -c '
-import json, os, re, sys
-releases = json.loads(os.environ["PY_JSON"])
+curl -fsSL "https://api.github.com/repos/astral-sh/python-build-standalone/releases?per_page=15" \
+  -o "$TMP/pbs-releases.json"
+PY_URL="$(python3 - "$TMP/pbs-releases.json" <<'PY'
+import json, re, sys
+releases = json.load(open(sys.argv[1], encoding="utf-8"))
 pat = re.compile(r"cpython-3\.12\.\d+\+\d+-aarch64-apple-darwin-install_only\.tar\.gz$")
 for rel in releases:
     for asset in rel.get("assets") or []:
@@ -29,7 +30,8 @@ for rel in releases:
             print(asset["browser_download_url"])
             sys.exit(0)
 sys.exit("no matching python-build-standalone asset")
-')"
+PY
+)"
 echo "    $PY_URL"
 curl -fL --retry 3 -o "$TMP/python.tgz" "$PY_URL"
 rm -rf "$OUT/python"
