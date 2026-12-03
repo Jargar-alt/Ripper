@@ -12,6 +12,18 @@ permissions:
   contents: write
 
 jobs:
+  canary:
+    name: Canary ubuntu
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Hello
+        run: |
+          echo "canary ok"
+          uname -a
+          ls -la
+
   macos:
     name: macOS 14 arm64
     runs-on: macos-14
