@@ -40,6 +40,24 @@ jobs:
       - name: Build + ad-hoc sign
         run: ./scripts/build-app.sh
 
+      - name: Verify bundled ffmpeg/ffprobe
+        run: |
+          set -euo pipefail
+          APP="$(cat build/APP_PATH.txt)"
+          BIN="$APP/Contents/Resources/runtime/bin"
+          test -x "$BIN/ffmpeg"
+          test -x "$BIN/ffprobe"
+          test -x "$BIN/yt-dlp"
+          file "$BIN/ffmpeg" "$BIN/ffprobe" | tee /tmp/ffmpeg-file.txt
+          grep -E 'Mach-O.*(arm64|universal)' /tmp/ffmpeg-file.txt
+          # Must actually run from inside the .app (dylibs via @executable_path).
+          "$BIN/ffmpeg" -version | head -1
+          "$BIN/ffprobe" -version | head -1
+          "$BIN/yt-dlp" --version
+          # Confirm ffprobe sits beside the directory we pass as --ffmpeg-location
+          test -x "$BIN/ffprobe"
+          echo "bundled tools OK in $BIN"
+
       - name: Make DMG
         run: |
           set -euo pipefail
@@ -55,8 +73,13 @@ jobs:
           brew cleanup -s || true
           rm -rf "$(brew --cache)" 2>/dev/null || true
           df -h
+          # Re-sign after move so quarantine/translocation still sees nested tools.
+          codesign --force --deep --options runtime --entitlements Ripper/Ripper.entitlements --sign - dist/Ripper.app
           ./scripts/make-dmg.sh dist/Ripper.app dist/Ripper.dmg
           ditto -c -k --keepParent dist/Ripper.app dist/Ripper.app.zip
+          # Sanity: tools still present after packaging inputs
+          test -x dist/Ripper.app/Contents/Resources/runtime/bin/ffmpeg
+          test -x dist/Ripper.app/Contents/Resources/runtime/bin/ffprobe
           ls -lh dist/
           df -h
 

@@ -116,6 +116,7 @@ echo "==> smoke"
   echo -n "python="; "$PYBIN" -V 2>&1
   echo -n "yt-dlp="; "$OUT/bin/yt-dlp" --version
   echo -n "ffmpeg="; "$OUT/bin/ffmpeg" -version | head -1
+  echo -n "ffprobe="; "$OUT/bin/ffprobe" -version | head -1
   echo -n "mutagen="; "$PYBIN" -c "import mutagen; print(mutagen.version)"
 } > "$OUT/VERSIONS.txt"
 cat "$OUT/VERSIONS.txt"

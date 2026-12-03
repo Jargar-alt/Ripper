@@ -29,17 +29,17 @@ final class AppState: ObservableObject {
     private var searchTask: Task<Void, Never>?
 
     init() {
-        // First launch: create ~/Music/DJ Music; prefer DUMBPHONE when mounted.
+        // First launch only: pick preferred dest once. Never auto-switch afterward.
         let dest = DestinationResolver.preferredDestination()
+        DestinationResolver.ensureDirectory(dest)
         self.destinationPath = dest.path
         self.usingDumbphone = DestinationResolver.isDumbphoneMounted()
         appendLog("Ripper ready. Destination: \(DestinationResolver.displayLabel(for: dest))")
         appendLog("Toolchain: \(RipperToolchain.describe())")
-        ytDlpVersion = YtDlpUpdater.currentVersion()
-        if let ver = ytDlpVersion {
-            appendLog("yt-dlp \(ver)")
+        if let err = RipperToolchain.missingToolsError() {
+            appendLog("ERROR: \(err)")
         }
-        refreshDestination(create: true)
+        ytDlpVersion = YtDlpUpdater.currentVersion()
     }
 
     func updateYtDlp() {
@@ -65,22 +65,14 @@ final class AppState: ObservableObject {
         }
     }
 
-    func refreshDestination(create: Bool) {
-        if create {
-            let preferred = DestinationResolver.preferredDestination()
-            // Only auto-switch when the user hasn't picked a custom folder,
-            // or when DUMBPHONE newly appears and current dest is the DJ Music default.
-            let current = URL(fileURLWithPath: destinationPath)
-            let isDefaultish = current.path == DestinationResolver.defaultDJMusic.path
-                || current.path == DestinationResolver.dumbphoneMusic.path
-                || destinationPath.isEmpty
-            if isDefaultish {
-                destinationPath = preferred.path
-            } else {
-                DestinationResolver.ensureDirectory(current)
-            }
-        }
+    /// Update DUMBPHONE mount badge only — never changes the active destination.
+    func refreshVolumeStatus() {
         usingDumbphone = DestinationResolver.isDumbphoneMounted()
+        if usingDumbphone {
+            appendLog("DUMBPHONE is mounted at /Volumes/DUMBPHONE (destination unchanged: \(destinationPath))")
+        } else {
+            appendLog("DUMBPHONE not mounted (destination unchanged: \(destinationPath))")
+        }
     }
 
     func chooseDestination() {
@@ -95,15 +87,9 @@ final class AppState: ObservableObject {
         if panel.runModal() == .OK, let url = panel.url {
             DestinationResolver.ensureDirectory(url)
             destinationPath = url.path
+            usingDumbphone = DestinationResolver.isDumbphoneMounted()
             appendLog("Destination set to \(url.path)")
         }
-    }
-
-    func usePreferredDestination() {
-        let dest = DestinationResolver.preferredDestination()
-        destinationPath = dest.path
-        usingDumbphone = DestinationResolver.isDumbphoneMounted()
-        appendLog("Destination reset to \(DestinationResolver.displayLabel(for: dest))")
     }
 
     func scheduleSearch() {
@@ -181,9 +167,14 @@ final class AppState: ObservableObject {
             appendLog("Queue is empty — search and add albums first.")
             return
         }
-        refreshDestination(create: true)
+        if let err = RipperToolchain.missingToolsError() {
+            appendLog("ERROR: \(err)")
+            return
+        }
+        // Never auto-switch dest mid-run; only ensure the user-chosen folder exists.
         let dest = URL(fileURLWithPath: destinationPath)
         DestinationResolver.ensureDirectory(dest)
+        usingDumbphone = DestinationResolver.isDumbphoneMounted()
 
         switch engine {
         case .albumdl:

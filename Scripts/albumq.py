@@ -727,7 +727,8 @@ class Pipeline:
                        '--socket-timeout', '20', '--retries', '3', '--fragment-retries', '3',
                        '-N', str(self.args.fragments), '-f', 'bestaudio/best',
                        '-x', '--audio-format', 'mp3', '--audio-quality', '0',
-                       '--ffmpeg-location', self.ffmpeg, '-P', scratch,
+                       '--ffmpeg-location', os.environ.get('RIPPER_BIN') or str(Path(self.ffmpeg).parent),
+                       '-P', scratch,
                        '-o', 'audio.%(ext)s', url]
                 for attempt in range(3):
                     p = execute(cmd, timeout=self.args.track_timeout)

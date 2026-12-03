@@ -62,17 +62,17 @@ struct ContentView: View {
             .help(state.ytDlpVersion.map { "Current yt-dlp \($0). Downloads latest into Application Support." }
                   ?? "Download latest yt-dlp_macos into Application Support.")
 
-            Button("Refresh dest") {
-                state.usePreferredDestination()
+            Button("Check volume") {
+                state.refreshVolumeStatus()
             }
-            .help("Prefer /Volumes/DUMBPHONE/Music when mounted; otherwise ~/Music/DJ Music")
+            .help("Updates the DUMBPHONE badge only — does not change the download destination")
 
             Button {
                 state.chooseDestination()
             } label: {
                 Label(shortDest, systemImage: "folder")
             }
-            .help(state.destinationPath)
+            .help("Choose destination (only way to change it). Current: \(state.destinationPath)")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

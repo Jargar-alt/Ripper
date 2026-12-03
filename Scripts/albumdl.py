@@ -63,6 +63,16 @@ def find_tool(name):
         if c.exists(): return str(c)
     return None
 
+def ffmpeg_location(ffmpeg):
+    """Directory for yt-dlp --ffmpeg-location (so ffprobe is found beside ffmpeg)."""
+    if os.environ.get("RIPPER_BIN"):
+        return os.environ["RIPPER_BIN"]
+    exe = ".exe" if os.name == "nt" else ""
+    parent = Path(ffmpeg).parent
+    if (parent / f"ffprobe{exe}").exists():
+        return str(parent)
+    return ffmpeg
+
 def need_tools(update):
     ytdlp, ffmpeg = find_tool("yt-dlp"), find_tool("ffmpeg")
     win = platform.system() == "Windows"
@@ -285,7 +295,7 @@ def download(ytdlp, ffmpeg, url, dest, items, artist, album, year, num=None):
     tmp = Path(tempfile.mkdtemp(prefix="albumdl_"))  # local disk, ASCII-only names; never convert on the card
     log(f"  downloading {'track ' + str(num) if num else 'album'} -> {dest.name} ...")
     cmd = [ytdlp, "-q", "--progress", "-x", "--audio-format", "mp3", "--audio-quality", "0", "--embed-metadata", "--embed-thumbnail",
-           "--ffmpeg-location", ffmpeg,
+           "--ffmpeg-location", ffmpeg_location(ffmpeg),
            "--parse-metadata", "playlist_index:%(track_number)s" if num is None else f":(?P<track_number>){num}",
            "--parse-metadata", f":(?P<meta_artist>){artist}",
            "--parse-metadata", f":(?P<meta_album_artist>){artist}",

@@ -53,9 +53,19 @@ enum RipperToolchain {
         return nil
     }
 
-    /// Directory that holds ffmpeg/ffprobe (and fallback yt-dlp).
+    /// Directory that holds ffmpeg/ffprobe (and fallback yt-dlp). Passed as RIPPER_BIN
+    /// and as yt-dlp `--ffmpeg-location` (directory, not the binary path).
     static func ripperBinPath() -> String? {
         bundledBin?.path
+    }
+
+    static func toolURL(_ name: String) -> URL? {
+        if name == "yt-dlp", let y = ytDlpURL() { return y }
+        if let bin = bundledBin?.appendingPathComponent(name),
+           FileManager.default.isExecutableFile(atPath: bin.path) {
+            return bin
+        }
+        return nil
     }
 
     static func ytDlpURL() -> URL? {
@@ -82,6 +92,7 @@ enum RipperToolchain {
         }
 
         var pathParts: [String] = []
+        // App Support yt-dlp (Update button) then bundled runtime/bin (ffmpeg/ffprobe/yt-dlp).
         pathParts.append(supportBin.path)
         if let bin = bundledBin?.path { pathParts.append(bin) }
         if let py = bundledPython?.deletingLastPathComponent().path { pathParts.append(py) }
@@ -93,14 +104,12 @@ enum RipperToolchain {
         }
         if let python = pythonPath() {
             env["RIPPER_PYTHON"] = python
-            // Keep pip from touching the user machine.
             env["PYTHONNOUSERSITE"] = "1"
             env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
         }
         env["PYTHONUNBUFFERED"] = "1"
         env["YTDLP_NO_UPDATE_HINT"] = "1"
 
-        // ffmpeg dylibs live next to the relocatable binaries we package.
         if let lib = runtimeRoot?.appendingPathComponent("lib", isDirectory: true).path,
            FileManager.default.fileExists(atPath: lib) {
             env["DYLD_FALLBACK_LIBRARY_PATH"] = lib
@@ -110,10 +119,48 @@ enum RipperToolchain {
         return env
     }
 
+    static func firstLine(ofTool name: String, arguments: [String] = ["-version"]) -> String? {
+        guard let url = toolURL(name) else { return nil }
+        let proc = Process()
+        proc.executableURL = url
+        proc.arguments = arguments
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = pipe
+        proc.environment = processEnvironment()
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let text = String(data: data, encoding: .utf8) ?? ""
+            let line = text.split(whereSeparator: \.isNewline).first.map(String.init)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return (line?.isEmpty == false) ? line : nil
+        } catch {
+            return nil
+        }
+    }
+
+    /// Human-readable toolchain summary for the log, including ffmpeg/ffprobe version lines.
     static func describe() -> String {
         let py = pythonPath() ?? "MISSING"
         let bin = ripperBinPath() ?? "MISSING"
         let ytdlp = ytDlpURL()?.path ?? "MISSING"
-        return "python=\(py) ripper_bin=\(bin) yt-dlp=\(ytdlp)"
+        let yv = firstLine(ofTool: "yt-dlp", arguments: ["--version"]).map { "yt-dlp \($0)" } ?? "yt-dlp MISSING"
+        let fv = firstLine(ofTool: "ffmpeg").map { "ffmpeg \($0)" } ?? "ffmpeg MISSING"
+        let pv = firstLine(ofTool: "ffprobe").map { "ffprobe \($0)" } ?? "ffprobe MISSING"
+        return "python=\(py) ripper_bin=\(bin) yt-dlp=\(ytdlp) | \(yv) | \(fv) | \(pv)"
+    }
+
+    /// Nil if OK; otherwise a clear missing-tool message.
+    static func missingToolsError() -> String? {
+        var missing: [String] = []
+        if pythonPath() == nil { missing.append("python3") }
+        if ripperBinPath() == nil { missing.append("runtime/bin") }
+        if toolURL("ffmpeg") == nil || firstLine(ofTool: "ffmpeg") == nil { missing.append("ffmpeg") }
+        if toolURL("ffprobe") == nil || firstLine(ofTool: "ffprobe") == nil { missing.append("ffprobe") }
+        if ytDlpURL() == nil { missing.append("yt-dlp") }
+        guard !missing.isEmpty else { return nil }
+        return "Bundled tools missing or not runnable: \(missing.joined(separator: ", ")). Reinstall Ripper from the DMG (drag to Applications), or rebuild with scripts/fetch-runtime.sh."
     }
 }
