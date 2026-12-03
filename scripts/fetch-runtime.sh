@@ -16,10 +16,18 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 echo "==> Python (python-build-standalone, aarch64 install_only)"
+# GitHub API requires auth from Actions runners (unauthenticated → 403).
+gh_curl() {
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json" "$@"
+  else
+    curl -fsSL -H "Accept: application/vnd.github+json" "$@"
+  fi
+}
 # Resolve a recent CPython 3.12 install_only tarball for aarch64-apple-darwin.
-curl -fsSL "https://api.github.com/repos/astral-sh/python-build-standalone/releases?per_page=15" \
+gh_curl "https://api.github.com/repos/astral-sh/python-build-standalone/releases?per_page=20" \
   -o "$TMP/pbs-releases.json"
-PY_URL="$(python3 - "$TMP/pbs-releases.json" <<'PY'
+PY_URL="$(python3 -c '
 import json, re, sys
 releases = json.load(open(sys.argv[1], encoding="utf-8"))
 pat = re.compile(r"cpython-3\.12\.\d+\+\d+-aarch64-apple-darwin-install_only\.tar\.gz$")
@@ -28,10 +36,9 @@ for rel in releases:
         name = asset.get("name") or ""
         if pat.search(name):
             print(asset["browser_download_url"])
-            sys.exit(0)
-sys.exit("no matching python-build-standalone asset")
-PY
-)"
+            raise SystemExit(0)
+raise SystemExit("no matching python-build-standalone asset")
+' "$TMP/pbs-releases.json")"
 echo "    $PY_URL"
 curl -fL --retry 3 -o "$TMP/python.tgz" "$PY_URL"
 rm -rf "$OUT/python"

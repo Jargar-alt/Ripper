@@ -31,6 +31,8 @@ jobs:
           test "$(uname -m)" = "arm64"
 
       - name: Fetch bundled runtime
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x scripts/*.sh
           ./scripts/fetch-runtime.sh
