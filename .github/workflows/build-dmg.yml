@@ -44,16 +44,17 @@ jobs:
         run: |
           set -euo pipefail
           APP="$(cat build/APP_PATH.txt)"
+          test -d "$APP"
           mkdir -p dist
+          # Move the signed app out BEFORE deleting DerivedData.
+          rm -rf dist/Ripper.app
+          mv "$APP" dist/Ripper.app
+          echo "dist/Ripper.app" > build/APP_PATH.txt
           # Free CI disk before packaging (python+ffmpeg runtime is large).
           rm -rf build/DerivedData
           brew cleanup -s || true
           rm -rf "$(brew --cache)" 2>/dev/null || true
           df -h
-          # Move app into dist (no second full copy alongside DerivedData).
-          rm -rf dist/Ripper.app
-          mv "$APP" dist/Ripper.app
-          echo "dist/Ripper.app" > build/APP_PATH.txt
           ./scripts/make-dmg.sh dist/Ripper.app dist/Ripper.dmg
           ditto -c -k --keepParent dist/Ripper.app dist/Ripper.app.zip
           ls -lh dist/
