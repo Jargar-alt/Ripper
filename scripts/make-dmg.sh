@@ -12,14 +12,16 @@ if [[ -z "$APP" || ! -d "$APP" ]]; then
 fi
 
 mkdir -p "$(dirname "$OUT")"
-STAGE="$(mktemp -d)"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/ripper-dmg.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 APP_NAME="$(basename "$APP")"
-cp -R "$APP" "$STAGE/$APP_NAME"
+# Hard-link tree when possible to avoid doubling disk use on the runner.
+if ! cp -Rc "$APP" "$STAGE/$APP_NAME" 2>/dev/null; then
+  cp -R "$APP" "$STAGE/$APP_NAME"
+fi
 ln -s /Applications "$STAGE/Applications"
 
-# Optional first-run note for Gatekeeper
 cat > "$STAGE/HOW TO OPEN.txt" <<'EOF'
 Ripper is not notarized with Apple (unless a paid Developer build says otherwise).
 
@@ -34,10 +36,9 @@ No Homebrew, Python, or Xcode required — everything is inside the app.
 EOF
 
 VOL="Ripper"
-TMP_DMG="$STAGE/ripper-tmp.dmg"
-rm -f "$OUT" "$TMP_DMG"
-
-hdiutil create -volname "$VOL" -srcfolder "$STAGE" -ov -format UDRW "$TMP_DMG"
-hdiutil convert "$TMP_DMG" -format ULMO -o "$OUT"
+rm -f "$OUT"
+# UDZO = zlib-compressed; avoids a full-size UDRW scratch image (which OOMed CI).
+hdiutil create -volname "$VOL" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 "$OUT"
 echo "Wrote $OUT"
 ls -lh "$OUT"
+df -h . || true

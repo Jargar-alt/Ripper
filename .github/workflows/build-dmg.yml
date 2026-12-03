@@ -42,10 +42,22 @@ jobs:
 
       - name: Make DMG
         run: |
+          set -euo pipefail
           APP="$(cat build/APP_PATH.txt)"
-          ./scripts/make-dmg.sh "$APP" dist/Ripper.dmg
-          cp -R "$APP" dist/Ripper.app
+          mkdir -p dist
+          # Free CI disk before packaging (python+ffmpeg runtime is large).
+          rm -rf build/DerivedData
+          brew cleanup -s || true
+          rm -rf "$(brew --cache)" 2>/dev/null || true
+          df -h
+          # Move app into dist (no second full copy alongside DerivedData).
+          rm -rf dist/Ripper.app
+          mv "$APP" dist/Ripper.app
+          echo "dist/Ripper.app" > build/APP_PATH.txt
+          ./scripts/make-dmg.sh dist/Ripper.app dist/Ripper.dmg
           ditto -c -k --keepParent dist/Ripper.app dist/Ripper.app.zip
+          ls -lh dist/
+          df -h
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
