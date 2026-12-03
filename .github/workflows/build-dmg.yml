@@ -1,0 +1,63 @@
+name: Build Ripper.dmg
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS 14 arm64
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+          uname -m
+
+      - name: Fetch bundled runtime
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/fetch-runtime.sh
+
+      - name: Build + ad-hoc sign
+        run: ./scripts/build-app.sh
+
+      - name: Make DMG
+        run: |
+          APP="$(cat build/APP_PATH.txt)"
+          ./scripts/make-dmg.sh "$APP" dist/Ripper.dmg
+          cp -R "$APP" dist/Ripper.app
+          ditto -c -k --keepParent dist/Ripper.app dist/Ripper.app.zip
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ripper-macOS-arm64
+          path: |
+            dist/Ripper.dmg
+            dist/Ripper.app.zip
+            Vendor/runtime/VERSIONS.txt
+          if-no-files-found: error
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Ripper.dmg
+            dist/Ripper.app.zip
+            Vendor/runtime/VERSIONS.txt
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,166 +1,123 @@
 # Ripper
 
-macOS SwiftUI front-end for the `albumdl.py` / `albumq.py` DJ album pipeline.
+Self-contained macOS app (Apple Silicon) that wraps `albumdl.py` / `albumq.py`.
 
-Search Apple Music visually (cover art grid), queue albums, then download through the same Python scripts you already use in Terminal. Destination defaults to **`~/Music/DJ Music`** (created if missing) and prefers **`/Volumes/DUMBPHONE/Music`** whenever that volume is mounted.
+Search Apple Music visually, queue albums, download through the same Python pipeline — **no Homebrew, no system Python, no Xcode** on the recipient’s Mac. Everything ships inside `Ripper.app`.
 
-The Python scripts under `Scripts/` are your exact `~/bin` copies — Ripper does not change their behavior.
+Destination: **`~/Music/DJ Music`** (created on first run), preferring **`/Volumes/DUMBPHONE/Music`** when that volume is mounted.
 
-## What’s in this repo
+## What’s inside the app
 
-| Path | Role |
-|------|------|
-| `Ripper.xcodeproj` | Xcode project / **Ripper** target |
-| `Ripper/` | SwiftUI app sources |
-| `Scripts/albumdl.py` | Direct album download + fix/verify CLI |
-| `Scripts/albumq.py` | Persistent queue runner (`add` / `start` / `status`) |
-| `README.md` | This file |
+| Piece | Source |
+|-------|--------|
+| SwiftUI UI | `Ripper/` |
+| `albumdl.py` / `albumq.py` | `Scripts/` (same logic as `~/bin`; only a `RIPPER_BIN` tool lookup for the app) |
+| CPython 3.12 + mutagen | python-build-standalone (bundled at build time) |
+| `yt-dlp` | official `yt-dlp_macos` binary |
+| `ffmpeg` / `ffprobe` | relocatable arm64 binaries (+ libs) packaged on CI |
 
-## How Ripper uses the scripts
+The app sets a **locked PATH** and `RIPPER_BIN` so child processes never call Homebrew or `/usr/bin/python3`.
 
-1. **Search** — Ripper calls the public iTunes Search API and shows album covers.
-2. **Queue** — Click a cover to queue it (`Artist | AppleCollectionId | Year`).
-3. **Download**
-   - **albumdl (direct)** — writes a temp list file and runs  
-     `python3 Scripts/albumdl.py -f <list> --dest <folder>`
-   - **albumq (queue)** — for each album runs `albumq.py add … --dest …`, then  
-     `albumq.py start --dest … --once`
-4. **Log** — stdout/stderr from the scripts stream into the bottom pane.
-
-Toggle **Dry run** to pass `--dry-run` through to the selected engine.
+**Update yt-dlp** (toolbar) downloads the latest `yt-dlp_macos` into  
+`~/Library/Application Support/Ripper/bin/` (writable; YouTube breakage fix without rebuilding).
 
 ---
 
-# Mac setup checklist (do these yourself)
+## Get the `.dmg` (recipient)
 
-Work through this once on the Mac that will run Ripper.
+1. Open the GitHub repo **[Jargar-alt/Ripper](https://github.com/Jargar-alt/Ripper)** (create it once — see below if it does not exist yet).
+2. **Actions** → workflow **Build Ripper.dmg** → latest green run → Artifacts → **Ripper-macOS-arm64**, **or**
+3. **Releases** → download `Ripper.dmg` from a `v*` tag.
 
-## 1. Xcode
+Drag **Ripper** into **Applications**.
 
-- [ ] Install **Xcode 15 or newer** (App Store or [developer.apple.com](https://developer.apple.com/xcode/)). Ripper targets **macOS 14+**.
-- [ ] Open Xcode once and finish the “install additional components” prompt.
-- [ ] Confirm the CLT are available: `xcode-select -p` should print a path under `/Applications/Xcode.app` (or a Command Line Tools path).
+### First launch (unnotarized / ad-hoc signed)
 
-## 2. Clone / open the project
+Apple Gatekeeper blocks unsigned apps from the internet once:
 
-- [ ] Clone this repo (or download it) onto the Mac.
-- [ ] Open **`Ripper.xcodeproj`** in Xcode (double-click, or `open Ripper.xcodeproj`).
-- [ ] Select the **Ripper** scheme and **My Mac** as the run destination.
-
-## 3. Signing / Team
-
-- [ ] In the **Ripper** target → **Signing & Capabilities**:
-  - Check **Automatically manage signing**.
-  - Set **Team** to your Personal Team (Apple ID) or a paid Developer team.
-  - Bundle ID is `com.local.Ripper` — change it if Xcode complains about uniqueness (e.g. `com.yourname.Ripper`).
-- [ ] Leave **App Sandbox off** (the entitlements file sets `com.apple.security.app-sandbox` to `false`). Ripper must spawn `python3` / `yt-dlp` / `ffmpeg` and write under `~/Music` and `/Volumes`.
-- [ ] Hardened Runtime is enabled for local runs; ad-hoc / Personal Team signing is enough to Run from Xcode. You do **not** need App Store distribution.
-
-## 4. Python
-
-- [ ] Install **Python 3.9+**. Either:
-  - `brew install python`, or
-  - python.org installer, or
-  - the system `/usr/bin/python3` (often fine on recent macOS; still install pip packages with `--user` / break-system-packages as needed).
-- [ ] Confirm: `python3 --version`
-- [ ] Optional override: set env var `RIPPER_PYTHON` to an absolute python path if Finder/Xcode can’t see your preferred interpreter.
-
-## 5. Homebrew CLI tools
-
-- [ ] Install Homebrew if needed: https://brew.sh
-- [ ] `brew install yt-dlp ffmpeg`
-- [ ] Confirm both `ffmpeg` **and** `ffprobe` exist in the same folder (albumdl refuses to convert without that pair):
-  - `which yt-dlp ffmpeg ffprobe`
-  - `ls "$(dirname "$(which ffmpeg)")/ffprobe"`
-
-## 6. Python packages
-
-- [ ] `python3 -m pip install --user -U yt-dlp mutagen`  
-  (On Homebrew’s externally-managed Python you may need  
-  `python3 -m pip install --user -U --break-system-packages yt-dlp mutagen`.)
-- [ ] `albumdl` will also try to install `mutagen` itself on first use; installing ahead of time avoids surprises when launched from the app.
-- [ ] `albumq` is **stdlib only** — no extra packages.
-
-## 7. Scripts location
-
-The repo already ships the exact scripts:
-
-- [ ] Keep them at **`Scripts/albumdl.py`** and **`Scripts/albumq.py`** in the project root (next to `Ripper.xcodeproj`).
-- [ ] Xcode’s **Embed Scripts** build phase copies them into  
-  `Ripper.app/Contents/Resources/Scripts/` on every build.
-- [ ] Optional: you may also keep copies in `~/bin/` for Terminal use. Ripper prefers the bundled copies, then falls back to `~/bin/`.
-
-**Do not** edit the scripts “for the app” — wrap them as-is. If you update `~/bin`, replace the files under `Scripts/` with the new copies and rebuild.
-
-## 8. Destination folders
-
-- [ ] Default local library: Ripper creates **`~/Music/DJ Music`** if it does not exist.
-- [ ] When a volume named **`DUMBPHONE`** is mounted at `/Volumes/DUMBPHONE`, Ripper prefers **`/Volumes/DUMBPHONE/Music`** (creates `Music` if missing).
-- [ ] Use **Refresh dest** in the toolbar to re-detect after plugging/unplugging the card.
-- [ ] Use the folder button to pick any other Music root.
-
-## 9. Optional `~/.albumdl.json`
-
-- [ ] `albumdl` may write `~/.albumdl.json` with a remembered `"dest"` when you use its interactive CLI. Ripper always passes `--dest` explicitly, so this file is **optional**.
-- [ ] Example if you want one for Terminal runs:
-
-```json
-{
-  "dest": "/Users/YOU/Music/DJ Music"
-}
-```
-
-- [ ] `albumq` uses `~/bin/dj_queue.txt` / `~/bin/dj_results.log` by default when started from Terminal; Ripper passes `--dest` on `add`/`start` and does not require those paths to exist first.
-
-## 10. macOS permissions
-
-Because the app is **not sandboxed**, grant access when macOS prompts:
-
-- [ ] **Network** — first Apple Music / iTunes search and first YouTube download (allow outbound connections).
-- [ ] **Files and Folders / Full Disk Access** — only if macOS blocks writes to `~/Music` or reading `/Volumes`.  
-  System Settings → Privacy & Security → Full Disk Access → enable **Ripper** (or Xcode while developing).
-- [ ] **Removable Volumes** — when writing to `/Volumes/DUMBPHONE`, approve the prompt (or grant Files and Folders → Removable Volumes for Ripper).
-- [ ] **Automation / Developer Tools** — usually not required; if Process launches fail mysteriously after signing changes, re-run from Xcode once.
-
-## 11. Build & run
-
-In Xcode:
-
-1. Product → **Clean Build Folder** (optional, first time).
-2. Product → **Run** (⌘R).
-3. Window title / dock name should read **Ripper**.
-4. Search an artist or album → click covers to queue → **Download**.
-
-From Terminal (after a successful build):
+1. **Right-click** Ripper → **Open** → **Open** again in the dialog.  
+   **or** System Settings → **Privacy & Security** → **Open Anyway**.
+2. Fallback Terminal:
 
 ```bash
-open ~/Library/Developer/Xcode/DerivedData/Ripper-*/Build/Products/Debug/Ripper.app
+xattr -dr com.apple.quarantine /Applications/Ripper.app
+open /Applications/Ripper.app
 ```
 
-Or Archive → Distribute / Copy App for a local `.app` you keep in `/Applications`.
+No other installs are required.
 
-## 12. Smoke test
+### What a paid Apple Developer account + notarization changes
 
-- [ ] Search “Radiohead OK Computer” — covers appear.
-- [ ] Queue one album, enable **Dry run**, Download with **albumdl** — log shows Apple/YT matching without writing audio.
-- [ ] Plug in DUMBPHONE (if you use one) → **Refresh dest** → path switches to `/Volumes/DUMBPHONE/Music`.
-- [ ] Real download once tools are installed: small EP / single album, confirm `Artist_Album_Year` folder and MP3s land in the destination.
+| Today (ad-hoc) | With Developer ID + notarization |
+|----------------|----------------------------------|
+| Right-click → Open / Open Anyway once | Double-click works like App Store apps |
+| `xattr` quarantine fallback sometimes needed | Stapled ticket; Gatekeeper trusts Apple’s notarization |
+| Fine for friends / yourself | Needed for wide “just works” distribution |
 
-## Troubleshooting
-
-| Symptom | Fix |
-|---------|-----|
-| `python3 not found` | Install Python; or set `RIPPER_PYTHON`; ensure `/opt/homebrew/bin` is on PATH for GUI apps (Ripper prepends Homebrew paths automatically). |
-| `yt-dlp` / `ffmpeg` not found | `brew install yt-dlp ffmpeg`; quit and re-run Ripper so PATH refresh applies. |
-| Corrupt tiny MP3s | `ffprobe` missing next to `ffmpeg` — reinstall Gyan/Homebrew ffmpeg. |
-| Can’t write to card | Volume not mounted, or Removable Volumes / FDA permission denied. |
-| Scripts missing | Confirm `Scripts/*.py` exist at repo root and the Embed Scripts phase ran (Rebuild). |
+To notarize later: sign with **Developer ID Application**, `notarytool submit` the DMG/zip, `stapler staple`, re-upload the Release. The Actions workflow is structured so you can add those secrets (`APP_STORE_CONNECT` API key, signing cert) when you have them — not required for the ad-hoc DMG.
 
 ---
 
-## Repo / branch
+## Publish this repo to GitHub (you must do this once)
 
-- **Remote:** `https://origin.cursor.com/git/jack-garber/tmp-34cacb69961430f9.git`  
-  (temporary New Project remote — click **Create repo** in Cursor when you want a permanent name; then use that name instead.)
-- **Branch:** `main`
-- Open `Ripper.xcodeproj` from the repo root — standalone Ripper project only.
+The cloud agent **could not create** `Jargar-alt/Ripper` (GitHub token lacked `repo` create scope). Do this on your Mac:
+
+```bash
+# 1) Create an empty public repo named Ripper under Jargar-alt
+#    https://github.com/new  → Owner: Jargar-alt → Name: Ripper → Public → Create
+#    (do not add README/license)
+
+# 2) Push this project
+git clone <this-origin-or-local-copy> Ripper && cd Ripper
+git remote add github https://github.com/Jargar-alt/Ripper.git
+# or: gh repo create Jargar-alt/Ripper --public --source=. --remote=github --push
+git push -u github main
+
+# 3) Build the DMG
+#    GitHub → Actions → "Build Ripper.dmg" → Run workflow
+#    or: git tag v1.0.0 && git push github v1.0.0
+```
+
+After the workflow finishes, download **Ripper.dmg** from the run’s artifacts (or the Release for a tag).
+
+---
+
+## Layout
+
+```
+Ripper.xcodeproj          # Xcode project / Ripper target
+Ripper/                   # SwiftUI sources
+Scripts/albumdl.py        # download + Apple Music verify
+Scripts/albumq.py         # queue runner
+scripts/fetch-runtime.sh  # download Python/yt-dlp/ffmpeg into Vendor/runtime
+scripts/build-app.sh      # xcodebuild + codesign --deep -s -
+scripts/make-dmg.sh       # drag-to-Applications DMG
+.github/workflows/build-dmg.yml
+Vendor/                   # runtime filled on CI (gitignored contents)
+```
+
+## Local CI-equivalent build (Mac with Xcode + Homebrew)
+
+```bash
+./scripts/fetch-runtime.sh   # needs brew for ffmpeg bottles only on the builder
+./scripts/build-app.sh
+./scripts/make-dmg.sh "$(cat build/APP_PATH.txt)" dist/Ripper.dmg
+```
+
+## Using Ripper
+
+1. Search Apple Music albums (cover grid).
+2. Click covers to queue.
+3. Pick **albumdl (direct)** or **albumq (queue)**; optional **Dry run**.
+4. **Download** — log streams at the bottom.
+5. **Update yt-dlp** when YouTube starts failing extractions downloads.
+
+## Permissions (recipient)
+
+Not sandboxed. Allow **network** on first search/download. If writing to a card fails, grant **Removable Volumes** / Full Disk Access for Ripper under Privacy & Security.
+
+## Repo / branch (this workspace)
+
+- Temporary New Project remote may still be the Origin URL until you push to GitHub.
+- Intended public home: **https://github.com/Jargar-alt/Ripper**
+- Branch: **`main`**

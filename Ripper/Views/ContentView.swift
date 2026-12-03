@@ -48,6 +48,20 @@ struct ContentView: View {
             Toggle("Dry run", isOn: $state.dryRun)
                 .toggleStyle(.checkbox)
 
+            Button {
+                state.updateYtDlp()
+            } label: {
+                if state.isUpdatingYtDlp {
+                    ProgressView().controlSize(.small)
+                    Text("Updating…")
+                } else {
+                    Label("Update yt-dlp", systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
+            .disabled(state.isUpdatingYtDlp || state.isRunning)
+            .help(state.ytDlpVersion.map { "Current yt-dlp \($0). Downloads latest into Application Support." }
+                  ?? "Download latest yt-dlp_macos into Application Support.")
+
             Button("Refresh dest") {
                 state.usePreferredDestination()
             }

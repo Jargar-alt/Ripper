@@ -12,6 +12,12 @@ xcuserdata/
 timeline.xctimeline
 playground.xcworkspace
 
+# Bundled runtime (fetched on CI / locally via scripts/fetch-runtime.sh)
+Vendor/runtime/
+dist/
+*.dmg
+*.app.zip
+
 # macOS
 .DS_Store
 ._*

@@ -20,6 +20,8 @@
 		A1000000000000000000000B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000B /* Assets.xcassets */; };
 		A1000000000000000000000C /* albumdl.py in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C /* albumdl.py */; };
 		A1000000000000000000000D /* albumq.py in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000D /* albumq.py */; };
+		A1000000000000000000000E /* RipperToolchain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* RipperToolchain.swift */; };
+		A1000000000000000000000F /* YtDlpUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* YtDlpUpdater.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +40,8 @@
 		A2000000000000000000000D /* albumq.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = albumq.py; sourceTree = "<group>"; };
 		A2000000000000000000000E /* Ripper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ripper.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2000000000000000000000F /* Ripper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ripper.entitlements; sourceTree = "<group>"; };
+		A20000000000000000000010 /* RipperToolchain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RipperToolchain.swift; sourceTree = "<group>"; };
+		A20000000000000000000011 /* YtDlpUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YtDlpUpdater.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +93,8 @@
 				A20000000000000000000005 /* AppleMusicSearch.swift */,
 				A20000000000000000000006 /* ScriptRunner.swift */,
 				A20000000000000000000007 /* AppState.swift */,
+				A20000000000000000000010 /* RipperToolchain.swift */,
+				A20000000000000000000011 /* YtDlpUpdater.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -207,7 +213,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "mkdir -p \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Scripts\"\ncp \"${SRCROOT}/Scripts/albumdl.py\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Scripts/albumdl.py\"\ncp \"${SRCROOT}/Scripts/albumq.py\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Scripts/albumq.py\"\nchmod +x \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Scripts/\"*.py\n";
+			shellScript = "set -e\nRES=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"${RES}/Scripts\"\ncp \"${SRCROOT}/Scripts/albumdl.py\" \"${RES}/Scripts/albumdl.py\"\ncp \"${SRCROOT}/Scripts/albumq.py\" \"${RES}/Scripts/albumq.py\"\nchmod +x \"${RES}/Scripts/\"*.py\nif [ -d \"${SRCROOT}/Vendor/runtime\" ]; then\n  mkdir -p \"${RES}/runtime\"\n  rsync -a --delete \"${SRCROOT}/Vendor/runtime/\" \"${RES}/runtime/\"\n  echo \"Embedded Vendor/runtime\"\nelse\n  echo \"warning: Vendor/runtime missing — run scripts/fetch-runtime.sh before distributing\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -226,6 +232,8 @@
 				A10000000000000000000008 /* ContentView.swift in Sources */,
 				A10000000000000000000009 /* AlbumGridView.swift in Sources */,
 				A1000000000000000000000A /* LogView.swift in Sources */,
+				A1000000000000000000000E /* RipperToolchain.swift in Sources */,
+				A1000000000000000000000F /* YtDlpUpdater.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

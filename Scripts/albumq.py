@@ -617,6 +617,15 @@ class Pipeline:
     def __init__(self, store, args):
         self.store, self.args = store, args
         def tool(name):
+            # Ripper.app sets RIPPER_BIN + a locked PATH so only bundled tools are used.
+            if os.environ.get('RIPPER_BIN'):
+                found = shutil.which(name)
+                if not found:
+                    p = Path(os.environ['RIPPER_BIN']) / name
+                    found = str(p) if p.is_file() else None
+                if not found:
+                    raise RuntimeError(name + ' not found')
+                return found
             local = Path.home() / 'bin' / name
             found = str(local) if local.is_file() else shutil.which(name)
             if not found:
@@ -624,8 +633,11 @@ class Pipeline:
             return found
         self.ytdlp = tool('yt-dlp')
         self.ffmpeg = tool('ffmpeg') if not args.dry_run else None
-        local_probe = Path.home() / 'bin/ffprobe'
-        self.ffprobe = str(local_probe) if local_probe.is_file() else shutil.which('ffprobe')
+        if os.environ.get('RIPPER_BIN'):
+            self.ffprobe = shutil.which('ffprobe')
+        else:
+            local_probe = Path.home() / 'bin/ffprobe'
+            self.ffprobe = str(local_probe) if local_probe.is_file() else shutil.which('ffprobe')
         if not args.dry_run:
             self.ffprobe = str(Path(self.ffmpeg).parent / 'ffprobe')
             if not Path(self.ffprobe).is_file():

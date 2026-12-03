@@ -51,6 +51,12 @@ def mv(src, dst):
 
 # ---------- tools ----------
 def find_tool(name):
+    # Ripper.app sets RIPPER_BIN + a locked PATH so only bundled tools are used.
+    if os.environ.get("RIPPER_BIN"):
+        p = shutil.which(name)
+        if p: return p
+        c = Path(os.environ["RIPPER_BIN"]) / name
+        return str(c) if c.exists() else None
     p = shutil.which(name)
     if p: return p
     for c in (HOME_BIN / name, HOME_BIN / (name + ".exe"), Path.home() / ".local/bin" / name):

@@ -22,16 +22,47 @@ final class AppState: ObservableObject {
     @Published var usingDumbphone = false
     @Published var engine: DownloadEngine = .albumdl
     @Published var dryRun = false
+    @Published var isUpdatingYtDlp = false
+    @Published var ytDlpVersion: String?
 
     private let searcher = AppleMusicSearch()
     private var searchTask: Task<Void, Never>?
 
     init() {
+        // First launch: create ~/Music/DJ Music; prefer DUMBPHONE when mounted.
         let dest = DestinationResolver.preferredDestination()
         self.destinationPath = dest.path
         self.usingDumbphone = DestinationResolver.isDumbphoneMounted()
         appendLog("Ripper ready. Destination: \(DestinationResolver.displayLabel(for: dest))")
+        appendLog("Toolchain: \(RipperToolchain.describe())")
+        ytDlpVersion = YtDlpUpdater.currentVersion()
+        if let ver = ytDlpVersion {
+            appendLog("yt-dlp \(ver)")
+        }
         refreshDestination(create: true)
+    }
+
+    func updateYtDlp() {
+        guard !isUpdatingYtDlp, !isRunning else { return }
+        isUpdatingYtDlp = true
+        appendLog("Updating yt-dlp into Application Support…")
+        Task {
+            do {
+                let url = try await YtDlpUpdater.update { [weak self] status in
+                    Task { @MainActor in self?.appendLog(status) }
+                }
+                await MainActor.run {
+                    self.ytDlpVersion = YtDlpUpdater.currentVersion()
+                    self.appendLog("yt-dlp ready at \(url.path)" + (self.ytDlpVersion.map { " (\($0))" } ?? ""))
+                    self.isUpdatingYtDlp = false
+                }
+            } catch {
+                await MainActor.run {
+                    self.appendLog("yt-dlp update failed: \(error.localizedDescription)")
+                    self.isUpdatingYtDlp = false
+                }
+            }
+        }
     }
 
     func refreshDestination(create: Bool) {
